@@ -256,9 +256,12 @@
   function activeEntries() {
     return (state.data.entries || []).filter((e) => !e.deleted);
   }
-  function groupById(id) {
-    return (state.data.groups || []).find((g) => g.id === id);
-  }
+  // Child groups: see placeOf / groupTree in export.js.
+  const place = (e) => window.CabinetPassExport.placeOf(state.data, e);
+  const inGroup = (e, id) => {
+    const p = place(e);
+    return (p.group && p.group.id === id) || (p.child && p.child.id === id);
+  };
   const fieldValue = (e, kinds) => (e.fields.find((f) => kinds.includes(f.kind) && f.value) || {}).value || '';
   const subtitle = (e) => fieldValue(e, ['username', 'email']) || fieldValue(e, ['url']) || e.type;
 
@@ -287,7 +290,12 @@
     const search = h('div', { class: 'field search' },
       h('input', { placeholder: 'Search', value: state.query, oninput: (e) => { state.query = e.target.value; renderList(); } }));
 
-    const groups = [...(state.data.groups || [])].sort((a, b) => (a.sort || 0) - (b.sort || 0));
+    const tree = window.CabinetPassExport.groupTree(state.data);
+    const groupBtn = (g, child) => {
+      const b = btn('group', g.id, g.name, items.filter((e) => inGroup(e, g.id)).length, GROUP_COLORS[g.color] || '#8e8e93');
+      if (child) b.classList.add('child');
+      return b;
+    };
     $('side').replaceChildren(
       search,
       h('h4', { text: 'Library' }),
@@ -296,7 +304,7 @@
       btn('files', null, 'Files', items.filter((e) => (e.attachments || []).length).length),
       btn('totp', null, '2FA Accounts', (state.data.totps || []).length),
       h('h4', { text: 'Groups' }),
-      ...groups.map((g) => btn('group', g.id, g.name, items.filter((e) => e.group === g.id).length, GROUP_COLORS[g.color] || '#8e8e93')),
+      ...tree.flatMap(({ group, children }) => [groupBtn(group, false), ...children.map((c) => groupBtn(c, true))]),
     );
   }
 
@@ -314,7 +322,7 @@
     let items = activeEntries();
     if (state.filter.kind === 'fav') items = items.filter((e) => e.fav);
     if (state.filter.kind === 'files') items = items.filter((e) => (e.attachments || []).length);
-    if (state.filter.kind === 'group') items = items.filter((e) => e.group === state.filter.id);
+    if (state.filter.kind === 'group') items = items.filter((e) => inGroup(e, state.filter.id));
     if (q) {
       items = items.filter((e) =>
         e.title.toLowerCase().includes(q) || (e.notes || '').toLowerCase().includes(q) ||
@@ -406,7 +414,8 @@
     }
     const e = activeEntries().find((x) => x.id === state.selected);
     if (!e) return;
-    const g = groupById(e.group);
+    const p = place(e);
+    const where = p.group ? (p.child ? `${p.group.name} › ${p.child.name}` : p.group.name) : 'No group';
     const rows = e.fields.filter((f) => f.value).map((f) => {
       if (f.kind === 'totp') {
         const o = parseOtpField(f.value);
@@ -424,7 +433,7 @@
 
     const sections = [
       h('div', { class: 'head' }, avatar(e.title),
-        h('div', {}, h('h2', { text: e.title }), h('div', { class: 'muted', text: `${g ? g.name : 'No group'} · ${e.type}` }))),
+        h('div', {}, h('h2', { text: e.title }), h('div', { class: 'muted', text: `${where} · ${e.type}` }))),
     ];
     if (rows.length) sections.push(h('div', { class: 'group' }, ...rows));
     if (e.notes) sections.push(h('div', { class: 'h', text: 'Notes' }), h('div', { class: 'group' }, h('div', { class: 'f' }, h('div', { class: 'v', text: e.notes }))));

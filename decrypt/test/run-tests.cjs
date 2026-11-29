@@ -369,3 +369,28 @@ test('CSV export (Bitwarden): folders, favourites, custom fields and note items'
   }
   assert.deepEqual(X.summary(data), { items: 2, totps: 1, files: 1, passkeys: 1 });
 });
+
+test('child groups: subgroups + sub, the early-build form, and CSV folders', () => {
+  const X = require('../export.js');
+  const groups = [{ id: 'email', name: 'Email', sort: 0 }, { id: 'web', name: 'Web Logins', sort: 1 }];
+  const google = { id: 'g1', name: 'Google', parent: 'email' };
+  const entry = (title, group, sub) => ({ id: title, title, group, ...(sub ? { sub } : {}), type: 'login', fields: [] });
+  const data = {
+    groups, subgroups: [google],
+    entries: [entry('Personal', 'email', 'g1'), entry('Inbox', 'email'), entry('Moved', 'web', 'g1')],
+  };
+  assert.equal(X.placeOf(data, data.entries[0]).child.id, 'g1');
+  assert.equal(X.placeOf(data, data.entries[1]).child, null);
+  assert.equal(X.placeOf(data, data.entries[2]).group.id, 'web', 'sub under another group is ignored');
+  assert.equal(X.placeOf(data, data.entries[2]).child, null);
+  assert.deepEqual(X.groupTree(data).map((t) => [t.group.id, t.children.map((c) => c.id)]), [['email', ['g1']], ['web', []]]);
+  assert.deepEqual(X.records(data).map((r) => [r.title, r.folder]), [['Inbox', 'Email'], ['Moved', 'Web Logins'], ['Personal', 'Email/Google']]);
+
+  const early = { groups: [...groups, google], entries: [entry('Personal', 'g1')] };
+  assert.equal(X.placeOf(early, early.entries[0]).group.id, 'email');
+  assert.equal(X.folderOf(early, early.entries[0]), 'Email/Google');
+  assert.deepEqual(X.groupTree(early).map((t) => t.group.id), ['email', 'web'], 'no extra main group');
+
+  const stale = { ...data, groups: [...groups, { id: 'g1', name: 'Google' }] }; // an older app's main-group copy
+  assert.deepEqual(X.groupTree(stale).map((t) => [t.group.id, t.children.map((c) => c.id)]), [['email', ['g1']], ['web', []]]);
+});

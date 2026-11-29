@@ -96,9 +96,14 @@ raw blob bytes. The same names are used on OneDrive, Dropbox and Box.
     { "id": "web", "name": "Web Logins", "icon": "globe", "color": "blue",
       "type": "login", "sort": 0, "updated": "…" }
   ],
+  "subgroups": [             // only present when there are child groups
+    { "id": "…", "name": "Google", "icon": "mail", "color": "indigo",
+      "type": "login", "sort": 12, "parent": "email", "updated": "…" }
+  ],
   "entries": [
     {
       "id": "…", "title": "GitHub", "group": "web", "type": "login",
+      "sub": "…",                // optional: child group id (see subgroups)
       "fields": [
         { "id": "…", "label": "Username", "value": "octocat", "kind": "username" },
         { "id": "…", "label": "Password", "value": "…", "kind": "password" }
@@ -163,6 +168,23 @@ raw blob bytes. The same names are used on OneDrive, Dropbox and Box.
   after decryption. If it is absent, the plaintext is the file itself.
   Photos are re-encoded (max 2560 px, JPEG quality 82, metadata stripped)
   before encryption, so `size` is the stored size.
+- **`subgroups`** are child groups: one level of nesting inside a group in
+  `groups` (`parent` is that group's id). They have the same keys as a group.
+  They are kept out of `groups` so readers that don't know them see no extra
+  groups. An item in a child group keeps the parent as `group` and the child
+  as `sub`. Read `sub` only when that child group's `parent` equals the
+  item's `group`; otherwise ignore it (an older app moved the item). Readers
+  that rewrite the vault must keep `subgroups` and `sub`; sync merges child
+  groups by id like groups, and deleting one adds a tombstone. Early test
+  builds stored child groups in `groups` with a `parent` key and the child
+  id as the item's `group`; the app rewrites those in this form on its next
+  save. An older app that synced such a vault keeps the child as a main group
+  (its merge unions `groups`), so when a group appears in `groups` with
+  `parent`, or in both `groups` and `subgroups`, the app keeps one copy (the
+  one with `parent`) and writes a tombstone for its id dated just before the
+  child's new `updated`. Older apps drop their main-group copy at the next
+  sync; the child survives because it is newer than the tombstone. Readers
+  should likewise prefer the copy with `parent` when an id appears twice.
 - **`tombstones`** record hard-deleted ids for sync merging. They hold no
   user data.
 - **`receipts`** are store purchase receipts (`store` is `play` or
