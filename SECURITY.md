@@ -5,7 +5,7 @@ a way around that, I want to hear about it.
 
 ## Reporting a vulnerability
 
-Email **govardhanchitrada@gmail.com** with the subject `SECURITY: CabinetPass`.
+Email **support@cabinetpass.com** with the subject `SECURITY: CabinetPass`.
 Please include:
 
 - what you found and its impact;
